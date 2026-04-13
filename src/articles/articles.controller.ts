@@ -1,3 +1,15 @@
+/**
+ * @fileoverview Articles Controller - Article Management Endpoints
+ * @module articles/controller
+ * @description Handles CRUD operations for articles with JSON:API formatting and JWT authentication
+ * @requires @nestjs/common
+ * @requires @nestjs/swagger
+ * @requires ./articles.service
+ * @requires ../auth/guards/jwt-auth.guard
+ * @requires ./dto/create-article.dto
+ * @requires ./dto/update-article.dto
+ */
+
 import {
   Controller,
   Get,
@@ -16,13 +28,62 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { UpdateArticleDto } from './dto/update-article.dto';
 
+/**
+ * Articles REST Controller
+ * @class ArticlesController
+ * @description CRUD controller for article management with JSON:API specification responses
+ * @useGuards JwtAuthGuard - All endpoints require JWT authentication
+ * @swagger /api
+ * @example
+ * @Controller('articles')
+ * @UseGuards(JwtAuthGuard)
+ * export class ArticlesController {
+ *   // Create: POST /articles
+ *   // Read:   GET /articles, GET /articles/:id
+ *   // Update: PATCH /articles/:id
+ *   // Delete: DELETE /articles/:id
+ * }
+ */
 @ApiTags('articles')
 @Controller('articles')
 @UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
+@ApiBearerAuth('JWT-auth')
 export class ArticlesController {
+  /**
+   * Creates an instance of ArticlesController
+   * @constructor
+   * @param {ArticlesService} articlesService - Service for article business logic
+   */
   constructor(private readonly articlesService: ArticlesService) {}
 
+  /**
+   * Create new article
+   * @method create
+   * @post /articles
+   * @param {CreateArticleDto} createArticleDto - Article creation data
+   * @param {Request} req - Express request with authenticated user
+   * @returns {Promise<any>} Created article in JSON:API format with author relationship
+   * @throws {UnauthorizedException} If JWT token is missing or invalid
+   * @useGuards JwtAuthGuard
+   * @swagger 201 - Article created successfully
+   * @swagger 401 - Unauthorized - invalid JWT
+   * @description Creates new article with current user as author
+   * @example
+   * // Request:
+   * POST /articles
+   * Authorization: Bearer <jwt-token>
+   * { "title": "My Article", "content": "Article content", "published": true }
+   * 
+   * // Response 201:
+   * {
+   *   "data": {
+   *     "type": "articles",
+   *     "id": "cmn123...",
+   *     "attributes": { "title": "My Article", ... },
+   *     "relationships": { "author": { "data": { "type": "users", "id": "..." } } }
+   *   }
+   * }
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new article' })
   @ApiResponse({ status: 201, description: 'Article successfully created.' })
@@ -67,6 +128,31 @@ export class ArticlesController {
     };
   }
 
+  /**
+   * List all articles with pagination
+   * @method findAll
+   * @get /articles
+   * @param {string} pageOffset - Pagination offset (default: '0')
+   * @param {string} pageLimit - Items per page (default: '10')
+   * @param {string} published - Filter by published status (optional)
+   * @returns {Promise<any>} Paginated articles list with JSON:API format
+   * @throws {UnauthorizedException} If JWT token is missing or invalid
+   * @useGuards JwtAuthGuard
+   * @swagger 200 - Articles retrieved with pagination links
+   * @swagger 401 - Unauthorized - invalid JWT
+   * @description Retrieves paginated articles with filtering and includes author data
+   * @example
+   * // Request:
+   * GET /articles?page[offset]=0&page[limit]=10&published=true
+   * Authorization: Bearer <jwt-token>
+   * 
+   * // Response 200:
+   * {
+   *   "links": { "self": "/articles?page[offset]=0...", "next": "/articles?page[offset]=1..." },
+   *   "data": [{ "type": "articles", "id": "...", "attributes": {...} }],
+   *   "meta": { "total": 50, "page": 0, "limit": 10 }
+   * }
+   */
   @Get()
   @ApiOperation({ summary: 'Get all articles' })
   @ApiQuery({ name: 'page[offset]', required: false, description: 'Page offset for pagination' })
@@ -150,6 +236,31 @@ export class ArticlesController {
     };
   }
 
+  /**
+   * Get single article by ID
+   * @method findOne
+   * @get /articles/:id
+   * @param {string} id - Article unique identifier (CUID)
+   * @returns {Promise<any>} Article in JSON:API format or 404 error
+   * @throws {UnauthorizedException} If JWT token is missing or invalid
+   * @useGuards JwtAuthGuard
+   * @swagger 200 - Article retrieved successfully
+   * @swagger 401 - Unauthorized - invalid JWT
+   * @swagger 404 - Article not found
+   * @description Retrieves specific article by ID with author relationship
+   * @example
+   * // Request:
+   * GET /articles/cmn123xyz
+   * Authorization: Bearer <jwt-token>
+   * 
+   * // Response 200:
+   * {
+   *   "data": { "type": "articles", "id": "cmn123xyz", "attributes": {...} }
+   * }
+   * 
+   * // Response 404:
+   * { "errors": [{ "status": "404", "title": "Not Found", "detail": "Article not found" }] }
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get a single article by ID' })
   @ApiResponse({ status: 200, description: 'Article retrieved successfully.' })
@@ -213,6 +324,31 @@ export class ArticlesController {
     };
   }
 
+  /**
+   * Update existing article
+   * @method update
+   * @patch /articles/:id
+   * @param {string} id - Article unique identifier (CUID)
+   * @param {UpdateArticleDto} updateArticleDto - Article update data
+   * @param {Request} req - Express request with authenticated user
+   * @returns {Promise<any>} Updated article in JSON:API format
+   * @throws {UnauthorizedException} If JWT token is missing or invalid
+   * @throws {ForbiddenException} If user doesn't own the article
+   * @useGuards JwtAuthGuard
+   * @swagger 200 - Article updated successfully
+   * @swagger 401 - Unauthorized - invalid JWT
+   * @swagger 403 - Access denied - user not article owner
+   * @swagger 404 - Article not found
+   * @description Updates article if authenticated user is the author
+   * @example
+   * // Request:
+   * PATCH /articles/cmn123xyz
+   * Authorization: Bearer <jwt-token>
+   * { "title": "Updated Title" }
+   * 
+   * // Response 200:
+   * { "data": { "type": "articles", "id": "cmn123xyz", "attributes": { "title": "Updated Title" } } }
+   */
   @Patch(':id')
   @ApiOperation({ summary: 'Update an article' })
   @ApiResponse({ status: 200, description: 'Article successfully updated.' })
@@ -274,9 +410,32 @@ export class ArticlesController {
     }
   }
 
+  /**
+   * Delete article
+   * @method remove
+   * @delete /articles/:id
+   * @param {string} id - Article unique identifier (CUID)
+   * @param {Request} req - Express request with authenticated user
+   * @returns {Promise<any>} Deletion confirmation message
+   * @throws {UnauthorizedException} If JWT token is missing or invalid
+   * @throws {ForbiddenException} If user doesn't own the article
+   * @useGuards JwtAuthGuard
+   * @swagger 200 - Article deleted successfully
+   * @swagger 401 - Unauthorized - invalid JWT
+   * @swagger 403 - Access denied - user not article owner
+   * @swagger 404 - Article not found
+   * @description Deletes article if authenticated user is the author
+   * @example
+   * // Request:
+   * DELETE /articles/cmn123xyz
+   * Authorization: Bearer <jwt-token>
+   * 
+   * // Response 200:
+   * { "meta": { "message": "Article successfully deleted" } }
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete an article' })
-  @ApiResponse({ status: 204, description: 'Article successfully deleted.' })
+  @ApiResponse({ status: 200, description: 'Article successfully deleted.' })
   @ApiResponse({ status: 404, description: 'Article not found.' })
   @ApiResponse({ status: 403, description: 'Access denied.' })
   async remove(@Param('id') id: string, @Request() req) {

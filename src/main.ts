@@ -1,13 +1,39 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { ThrottlerModule } from '@nestjs/throttler';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { JsonApiInterceptor } from './common/interceptors/json-api.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
+/**
+ * Bootstrap function to start the application
+ * @async
+ * @function bootstrap
+ * @returns {Promise<void>}
+ */
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
+  
   const app = await NestFactory.create(AppModule);
+
+  // Security Headers with Helmet
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+      },
+    },
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
+    referrerPolicy: { policy: 'same-origin' },
+  }));
 
   // Global pipes
   app.useGlobalPipes(
@@ -15,6 +41,9 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
     }),
   );
 
@@ -24,30 +53,62 @@ async function bootstrap() {
   // Global exception filters
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  // CORS
+  // Enable CORS
   app.enableCors({
-    origin: true,
+    origin: process.env.CORS_ORIGIN || '*',
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
 
   // Swagger documentation
   const config = new DocumentBuilder()
-    .setTitle('NestJS JSON:API Blog')
-    .setDescription('NestJS REST API with JWT authentication and JSON:API specification')
+    .setTitle('NestJS Enterprise API')
+    .setDescription('Enterprise-grade NestJS API with JWT, JWE, tiered security, and comprehensive protection')
     .setVersion('1.0')
-    .addBearerAuth()
-    .addTag('auth')
-    .addTag('users')
-    .addTag('articles')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Enter JWT token',
+      },
+      'JWT-auth'
+    )
+    .addApiKey(
+      {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-Fingerprint',
+      },
+      'fingerprint'
+    )
+    .addTag('auth', 'Authentication endpoints')
+    .addTag('users', 'User management')
+    .addTag('articles', 'Article management')
+    .addTag('security', 'Security features')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  
+  // Custom Swagger UI options
+  SwaggerModule.setup('api', app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+      docExpansion: 'list',
+      filter: true,
+      showRequestDuration: true,
+    },
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Enterprise API Documentation',
+  });
 
+  // Start server
   const port = process.env.PORT || 3000;
   await app.listen(port);
-  console.log(`Application is running on: http://localhost:${port}`);
-  console.log(`Swagger documentation available at: http://localhost:${port}/api`);
+  
+  logger.log(`Application running on: http://localhost:${port}`);
+  logger.log(`Swagger documentation: http://localhost:${port}/api`);
+  logger.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 }
 
 bootstrap();
