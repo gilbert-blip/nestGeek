@@ -128,6 +128,15 @@ export class FingerprintService {
     return storedHash === currentHash;
   }
 
+  resolveRequestFingerprint(req: Request): string {
+    const provided = req.headers['x-fingerprint'];
+    if (typeof provided === 'string' && provided.trim().length > 0) {
+      return provided;
+    }
+
+    return this.generate(req).hash;
+  }
+
   /**
    * Creates SHA-256 hash from fingerprint components
    * @private

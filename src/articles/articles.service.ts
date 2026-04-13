@@ -10,6 +10,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { Article } from '@prisma/client';
+import { AppCacheService } from '../cache/cache.service';
 
 /**
  * Paginated Articles Result Interface
@@ -42,7 +43,10 @@ export class ArticlesService {
    * @constructor
    * @param {PrismaService} prisma - Database service for article operations
    */
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cacheService: AppCacheService,
+  ) {}
 
   /**
    * Create new article
@@ -60,7 +64,7 @@ export class ArticlesService {
    * // Returns: { id: 'abc', title: 'Hello', author: { id: 'user123', email: '...' } }
    */
   async create(createArticleDto: any, authorId: string): Promise<Article & { author: { id: string; email: string; firstName: string; lastName: string } }> {
-    return this.prisma.article.create({
+    const article = await this.prisma.article.create({
       data: {
         ...createArticleDto,
         authorId,
@@ -76,6 +80,9 @@ export class ArticlesService {
         },
       },
     });
+
+    await this.bumpCacheVersion();
+    return article;
   }
 
   /**
@@ -92,6 +99,13 @@ export class ArticlesService {
    * // Returns: { articles: [...], total: 50 }
    */
   async findAll(page: number = 0, limit: number = 10, published?: boolean): Promise<PaginatedArticles> {
+    const version = await this.getCacheVersion();
+    const cacheKey = `articles:list:v${version}:page:${page}:limit:${limit}:published:${published ?? 'all'}`;
+    const cached = await this.cacheService.get<PaginatedArticles>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const where = published !== undefined ? { published } : {};
     
     const [articles, total] = await Promise.all([
@@ -114,7 +128,9 @@ export class ArticlesService {
       this.prisma.article.count({ where }),
     ]);
 
-    return { articles, total };
+    const result = { articles, total };
+    await this.cacheService.set(cacheKey, result, 120);
+    return result;
   }
 
   /**
@@ -129,7 +145,14 @@ export class ArticlesService {
    * // Returns: { id: 'article123', title: 'Hello', author: {...} } or null
    */
   async findOne(id: string): Promise<(Article & { author: { id: string; email: string; firstName: string; lastName: string } }) | null> {
-    return this.prisma.article.findUnique({
+    const version = await this.getCacheVersion();
+    const cacheKey = `articles:item:v${version}:${id}`;
+    const cached = await this.cacheService.get<Article & { author: { id: string; email: string; firstName: string; lastName: string } }>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const article = await this.prisma.article.findUnique({
       where: { id },
       include: {
         author: {
@@ -142,6 +165,12 @@ export class ArticlesService {
         },
       },
     });
+
+    if (article) {
+      await this.cacheService.set(cacheKey, article, 120);
+    }
+
+    return article;
   }
 
   /**
@@ -172,7 +201,7 @@ export class ArticlesService {
       throw new NotFoundException('Article not found or access denied');
     }
 
-    return this.prisma.article.update({
+    const article = await this.prisma.article.update({
       where: { id },
       data: updateArticleDto,
       include: {
@@ -186,6 +215,9 @@ export class ArticlesService {
         },
       },
     });
+
+    await this.bumpCacheVersion();
+    return article;
   }
 
   /**
@@ -211,8 +243,20 @@ export class ArticlesService {
       throw new NotFoundException('Article not found or access denied');
     }
 
-    return this.prisma.article.delete({
+    const deleted = await this.prisma.article.delete({
       where: { id },
     });
+
+    await this.bumpCacheVersion();
+    return deleted;
+  }
+
+  private async getCacheVersion(): Promise<number> {
+    return (await this.cacheService.get<number>('articles:version')) ?? 1;
+  }
+
+  private async bumpCacheVersion(): Promise<void> {
+    const nextVersion = (await this.getCacheVersion()) + 1;
+    await this.cacheService.set('articles:version', nextVersion, 86400);
   }
 }

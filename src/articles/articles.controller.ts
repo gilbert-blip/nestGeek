@@ -5,7 +5,7 @@
  * @requires @nestjs/common
  * @requires @nestjs/swagger
  * @requires ./articles.service
- * @requires ../auth/guards/jwt-auth.guard
+ * @requires ../security/decorators/security.decorators
  * @requires ./dto/create-article.dto
  * @requires ./dto/update-article.dto
  */
@@ -19,24 +19,24 @@ import {
   Param,
   Delete,
   Query,
-  UseGuards,
   Request,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiJweMutatingSecurity, ApiJweReadSecurity } from '../docs/swagger-security.decorators';
 import { ArticlesService } from './articles.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { UpdateArticleDto } from './dto/update-article.dto';
+import { Authenticated } from '../security/decorators/security.decorators';
 
 /**
  * Articles REST Controller
  * @class ArticlesController
  * @description CRUD controller for article management with JSON:API specification responses
- * @useGuards JwtAuthGuard - All endpoints require JWT authentication
+ * @Authenticated() — JWE bearer + tiered security
  * @swagger /api
  * @example
  * @Controller('articles')
- * @UseGuards(JwtAuthGuard)
+ * @Authenticated()
  * export class ArticlesController {
  *   // Create: POST /articles
  *   // Read:   GET /articles, GET /articles/:id
@@ -46,8 +46,7 @@ import { UpdateArticleDto } from './dto/update-article.dto';
  */
 @ApiTags('articles')
 @Controller('articles')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth('JWT-auth')
+@Authenticated()
 export class ArticlesController {
   /**
    * Creates an instance of ArticlesController
@@ -85,6 +84,7 @@ export class ArticlesController {
    * }
    */
   @Post()
+  @ApiJweMutatingSecurity()
   @ApiOperation({ summary: 'Create a new article' })
   @ApiResponse({ status: 201, description: 'Article successfully created.' })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
@@ -154,6 +154,7 @@ export class ArticlesController {
    * }
    */
   @Get()
+  @ApiJweReadSecurity()
   @ApiOperation({ summary: 'Get all articles' })
   @ApiQuery({ name: 'page[offset]', required: false, description: 'Page offset for pagination' })
   @ApiQuery({ name: 'page[limit]', required: false, description: 'Number of items per page' })
@@ -262,6 +263,7 @@ export class ArticlesController {
    * { "errors": [{ "status": "404", "title": "Not Found", "detail": "Article not found" }] }
    */
   @Get(':id')
+  @ApiJweReadSecurity()
   @ApiOperation({ summary: 'Get a single article by ID' })
   @ApiResponse({ status: 200, description: 'Article retrieved successfully.' })
   @ApiResponse({ status: 404, description: 'Article not found.' })
@@ -350,6 +352,7 @@ export class ArticlesController {
    * { "data": { "type": "articles", "id": "cmn123xyz", "attributes": { "title": "Updated Title" } } }
    */
   @Patch(':id')
+  @ApiJweMutatingSecurity()
   @ApiOperation({ summary: 'Update an article' })
   @ApiResponse({ status: 200, description: 'Article successfully updated.' })
   @ApiResponse({ status: 404, description: 'Article not found.' })
@@ -434,6 +437,7 @@ export class ArticlesController {
    * { "meta": { "message": "Article successfully deleted" } }
    */
   @Delete(':id')
+  @ApiJweMutatingSecurity()
   @ApiOperation({ summary: 'Delete an article' })
   @ApiResponse({ status: 200, description: 'Article successfully deleted.' })
   @ApiResponse({ status: 404, description: 'Article not found.' })

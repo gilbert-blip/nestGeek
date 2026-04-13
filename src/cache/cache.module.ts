@@ -5,8 +5,8 @@
  */
 
 import { Module, Global } from '@nestjs/common';
-import { CacheModule as NestCacheModule } from '@nestjs/cache-manager';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AppCacheService } from './cache.service';
 
 /**
  * Global Cache Module with Memcached
@@ -18,17 +18,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
  */
 @Global()
 @Module({
-  imports: [
-    NestCacheModule.registerAsync({
-      imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        store: 'memory', // Using memory store as default, replace with memcached in production
-        ttl: configService.get<number>('CACHE_TTL', 300), // 5 minutes
-        max: configService.get<number>('CACHE_MAX_ITEMS', 1000),
-      }),
-      inject: [ConfigService],
-    }),
+  imports: [ConfigModule],
+  providers: [
+    AppCacheService,
+    ConfigService,
   ],
-  exports: [NestCacheModule],
+  exports: [AppCacheService],
 })
 export class CacheModule {}

@@ -9,6 +9,10 @@ A production-ready NestJS REST API with JWT authentication, Prisma ORM, MySQL 8 
 - **Prisma ORM**: Type-safe database access with MySQL 8
 - **Swagger Documentation**: Auto-generated API documentation
 - **Rate Limiting**: Built-in protection against abuse
+- **Replay Protection**: Nonce-based protection on authenticated write endpoints
+- **Fingerprint Binding**: Bearer tokens are bound to a stable client fingerprint
+- **JWE Bearer Tokens**: Login returns encrypted bearer tokens using `jose`
+- **Memcached Support**: Distributed cache support via `MEMCACHED_SERVERS`
 - **Input Validation**: Comprehensive request validation
 - **Error Handling**: Standardized error responses
 
@@ -19,6 +23,7 @@ A production-ready NestJS REST API with JWT authentication, Prisma ORM, MySQL 8 
 - **Database**: MySQL 8
 - **ORM**: Prisma
 - **Authentication**: JWT (JSON Web Tokens)
+- **Token Security**: JWE (JSON Web Encryption) via `jose`
 - **Documentation**: Swagger/OpenAPI
 - **Validation**: class-validator, class-transformer
 
@@ -64,6 +69,13 @@ A production-ready NestJS REST API with JWT authentication, Prisma ORM, MySQL 8 
    # Rate Limiting
    THROTTLE_TTL=60
    THROTTLE_LIMIT=10
+
+   # Memcached
+   MEMCACHED_SERVERS=127.0.0.1:11211
+
+   # Replay / Fingerprint
+   REPLAY_NONCE_TTL=300000
+   FINGERPRINT_SALT="change-me"
    ```
 
 4. **Set up the database**
@@ -103,6 +115,16 @@ A production-ready NestJS REST API with JWT authentication, Prisma ORM, MySQL 8 
 All endpoints except authentication require a valid JWT token in the Authorization header:
 ```
 Authorization: Bearer <your-jwt-token>
+```
+
+Authenticated `POST`, `PATCH`, and `DELETE` requests also require a unique nonce header:
+```
+X-Nonce: <uuid-per-request>
+```
+
+`X-Fingerprint` is optional. If you send it during login, reuse the same value on later authenticated requests:
+```
+X-Fingerprint: <stable-client-fingerprint>
 ```
 
 #### Register User
@@ -258,6 +280,40 @@ All responses follow the JSON:API specification:
 ```
 
 ### Error Response Example
+
+## SDK / CLI Security Helpers
+
+The project includes a small Node helper in [src/security/sdk/security-sdk.ts](/Users/sgilbert/Desktop/nestGeek/src/security/sdk/security-sdk.ts) for API clients and CLI tools.
+
+Example:
+
+```ts
+import { SecuritySdk } from './src/security/sdk/security-sdk';
+
+const sdk = new SecuritySdk();
+const fingerprint = sdk.createFingerprint({
+  userAgent: 'my-cli/1.0.0',
+  platform: process.platform,
+  timezone: 'Asia/Kolkata',
+});
+
+const headers = sdk.createAuthenticatedHeaders({
+  token: '<access_token>',
+  fingerprint,
+  nonce: sdk.createNonce(),
+});
+```
+
+Example `curl` for authenticated write requests:
+
+```bash
+curl -X POST http://localhost:3000/articles \
+  -H "Authorization: Bearer <access_token>" \
+  -H "X-Fingerprint: <fingerprint>" \
+  -H "X-Nonce: <uuid>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Example","content":"Body","published":true}'
+```
 ```json
 {
   "errors": [{

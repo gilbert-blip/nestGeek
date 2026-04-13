@@ -3,6 +3,7 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+/** @see {@link ./docs/swagger-authorization-and-modules.guide} Swagger QA steps and module checklist (JSDoc). */
 import { JsonApiInterceptor } from './common/interceptors/json-api.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -16,6 +17,7 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   
   const app = await NestFactory.create(AppModule);
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // Security Headers with Helmet
   app.use(helmet({
@@ -62,15 +64,17 @@ async function bootstrap() {
 
   // Swagger documentation
   const config = new DocumentBuilder()
-    .setTitle('NestJS Enterprise API')
-    .setDescription('Enterprise-grade NestJS API with JWT, JWE, tiered security, and comprehensive protection')
+    .setTitle('NestJS JSON:API Blog')
+    .setDescription(
+      'NestJS REST API with JWT authentication and JSON:API specification',
+    )
     .setVersion('1.0')
     .addBearerAuth(
       {
         type: 'http',
         scheme: 'bearer',
-        bearerFormat: 'JWT',
-        description: 'Enter JWT token',
+        bearerFormat: 'JWE',
+        description: 'JWE from POST /auth/login. Mutating requests need X-Request-Nonce + X-Request-Timestamp.',
       },
       'JWT-auth'
     )
@@ -79,8 +83,28 @@ async function bootstrap() {
         type: 'apiKey',
         in: 'header',
         name: 'X-Fingerprint',
+        description:
+          'Stable client fingerprint. If set at login, send the same value on later requests (binding is checked against the JWE).',
       },
-      'fingerprint'
+      'fingerprint',
+    )
+    .addApiKey(
+      {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-Request-Nonce',
+        description: 'Unique per mutating request (e.g. UUID). Required with X-Request-Timestamp on POST/PATCH/DELETE when authenticated.',
+      },
+      'requestNonce',
+    )
+    .addApiKey(
+      {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-Request-Timestamp',
+        description: 'Unix time in milliseconds; must be within REPLAY_MAX_TIMESTAMP_SKEW_MS (default 300000) of server time.',
+      },
+      'requestTimestamp',
     )
     .addTag('auth', 'Authentication endpoints')
     .addTag('users', 'User management')

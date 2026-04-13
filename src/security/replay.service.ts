@@ -6,6 +6,8 @@
 
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AppCacheService } from '../cache/cache.service';
+import { randomUUID } from 'crypto';
 
 /**
  * Interface for nonce entry in the store
@@ -33,7 +35,6 @@ interface NonceEntry {
 @Injectable()
 export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ReplayProtectionService.name);
-  private nonceStore: Map<string, NonceEntry> = new Map();
   private cleanupInterval: NodeJS.Timeout;
   private readonly nonceTtl: number;
   private readonly maxNonces: number;
@@ -44,7 +45,10 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
    * @param {ConfigService} configService - NestJS configuration service
    * @constructor
    */
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly cacheService: AppCacheService,
+  ) {
     this.nonceTtl = this.configService.get<number>('REPLAY_NONCE_TTL', 300000);
     this.maxNonces = this.configService.get<number>('REPLAY_MAX_NONCES', 10000);
     this.cleanupIntervalMs = this.configService.get<number>('REPLAY_CLEANUP_INTERVAL', 600000);
@@ -84,15 +88,11 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
    */
   async validateNonce(nonce: string, userId: string, path: string): Promise<boolean> {
     const key = `${userId}:${nonce}`;
-    
-    if (this.nonceStore.has(key)) {
+
+    const existing = await this.cacheService.get<NonceEntry>(key);
+    if (existing) {
       this.logger.warn(`Replay attack detected: nonce ${nonce} for user ${userId} on ${path}`);
       return false;
-    }
-
-    if (this.nonceStore.size >= this.maxNonces) {
-      this.logger.error('Nonce store capacity exceeded');
-      throw new Error('Service temporarily unavailable');
     }
 
     const entry: NonceEntry = {
@@ -102,7 +102,19 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
       path
     };
 
-    this.nonceStore.set(key, entry);
+    const currentCountRaw = await this.cacheService.get<number>('replay:count');
+    const currentCount = Number.isFinite(currentCountRaw as number) ? (currentCountRaw as number) : 0;
+    if (this.maxNonces > 0 && currentCount >= this.maxNonces) {
+      this.logger.error('Nonce store capacity exceeded');
+      throw new Error('Service temporarily unavailable');
+    }
+
+    await this.cacheService.set(key, entry, Math.ceil(this.nonceTtl / 1000));
+    await this.cacheService.set(
+      'replay:count',
+      currentCount + 1,
+      Math.ceil(this.nonceTtl / 1000),
+    );
     this.logger.debug(`Nonce stored: ${nonce} for user ${userId}`);
     
     return true;
@@ -115,7 +127,7 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
    * const nonce = generateNonce(); // Returns: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
    */
   generateNonce(): string {
-    return crypto.randomUUID();
+    return randomUUID();
   }
 
   /**
@@ -125,21 +137,10 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
    * const removed = cleanupExpiredNonces(); // Returns: 150
    */
   cleanupExpiredNonces(): number {
-    const now = Date.now();
-    let removed = 0;
-    
-    for (const [key, entry] of this.nonceStore.entries()) {
-      if (now - entry.timestamp > this.nonceTtl) {
-        this.nonceStore.delete(key);
-        removed++;
-      }
-    }
-    
-    if (removed > 0) {
-      this.logger.debug(`Cleaned up ${removed} expired nonces`);
-    }
-    
-    return removed;
+    // We do not keep an index of all nonce keys; reset the approximate counter periodically.
+    // Individual nonce entries still expire via cache TTL and keep replay checks effective.
+    void this.cacheService.set('replay:count', 0, Math.ceil(this.nonceTtl / 1000));
+    return 0;
   }
 
   /**

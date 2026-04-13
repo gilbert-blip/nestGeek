@@ -1,15 +1,21 @@
 import { Controller, Post, Body, UseGuards, Request, Get } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import { FingerprintService } from '../security/fingerprint.service';
 import { LocalAuthGuard } from './guards/local-auth.guard';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { Public, Authenticated } from '../security/decorators/security.decorators';
+import { ApiJweReadSecurity } from '../docs/swagger-security.decorators';
 
 @ApiTags('auth')
 @Controller('auth')
+@Public()
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private fingerprintService: FingerprintService,
+  ) {}
 
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
@@ -32,16 +38,28 @@ export class AuthController {
 
   @UseGuards(LocalAuthGuard)
   @Post('login')
-  @ApiOperation({ summary: 'Login user' })
+  @ApiOperation({
+    summary: 'Login user',
+    description:
+      '**Prerequisites:** A user must already exist in the database (use **POST /auth/register** first, or run `npm run prisma:seed` for demo user `john.doe@example.com` / `password123`).\n\n' +
+      '**Authorize panel:** Leave **JWT-auth (Bearer)** empty — you get the JWE `access_token` *from this response*. **fingerprint** is optional.\n\n' +
+      '**Request body:** JSON with `email` and `password` exactly as stored (case-sensitive email).',
+  })
   @ApiResponse({ status: 200, description: 'User successfully logged in.' })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
+  @ApiHeader({
+    name: 'X-Fingerprint',
+    required: false,
+    description: 'Stable client fingerprint string; stored in the JWE when present',
+  })
   async login(@Request() req, @Body() loginDto: LoginDto) {
-    return this.authService.login(req.user);
+    const fingerprint = this.fingerprintService.resolveRequestFingerprint(req);
+    return this.authService.login(req.user, fingerprint);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @Authenticated()
+  @ApiJweReadSecurity()
   @Get('profile')
-  @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Get user profile' })
   @ApiResponse({ status: 200, description: 'User profile retrieved successfully.' })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })

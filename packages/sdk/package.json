@@ -1,0 +1,15 @@
+{
+  "name": "@nestgeek/sdk",
+  "version": "1.0.0",
+  "description": "Node client helpers: stable fingerprint + headers for NestGeek API",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^25.5.2",
+    "typescript": "^6.0.2"
+  }
+}

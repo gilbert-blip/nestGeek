@@ -6,30 +6,15 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
 import * as jose from 'jose';
+import { AuthTokenPayload } from './security.types';
 
 /**
  * Interface for JWE token payload
  * @interface JwePayload
  */
-export interface JwePayload {
-  /** Subject identifier */
-  sub: string;
-  /** Email address */
-  email: string;
-  /** Trust tier level */
-  tier: string;
-  /** Token scopes */
-  scopes: string[];
-  /** Issued at timestamp */
-  iat: number;
-  /** Expiration timestamp */
-  exp: number;
-  /** Optional fingerprint hash */
-  fingerprint?: string;
-  /** Optional nonce for replay protection */
-  nonce?: string;
-}
+export type JwePayload = AuthTokenPayload;
 
 /**
  * Service for JWE encryption operations
@@ -56,7 +41,8 @@ export class JweService {
     if (!secret || secret.length < 32) {
       throw new Error('JWE_SECRET_KEY must be at least 32 characters');
     }
-    this.secretKey = new TextEncoder().encode(secret);
+    // A256KW requires a 256-bit wrapping key. Hash the configured secret to a stable 32-byte key.
+    this.secretKey = createHash('sha256').update(secret).digest();
     this.algorithm = this.configService.get<string>('JWE_ALGORITHM', 'A256GCM');
     this.keyWrapAlg = this.configService.get<string>('JWE_KEY_WRAP_ALG', 'A256KW');
   }

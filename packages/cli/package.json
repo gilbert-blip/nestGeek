@@ -1,0 +1,17 @@
+{
+  "name": "@nestgeek/cli",
+  "version": "1.0.0",
+  "description": "CLI: pull OpenAPI JSON from a running NestGeek server (Swagger /api-json)",
+  "bin": {
+    "nestgeek-cli": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "license": "ISC",
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^25.5.2",
+    "typescript": "^6.0.2"
+  }
+}

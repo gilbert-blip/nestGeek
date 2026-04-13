@@ -4,8 +4,8 @@
  * @description Custom decorators for applying trust tiers, roles, and scopes
  */
 
-import { SetMetadata, applyDecorators, UseGuards } from '@nestjs/common';
-import { TieredSecurityGuard, TrustTier } from '../guards/tiered-security.guard';
+import { SetMetadata, applyDecorators } from '@nestjs/common';
+import { TrustTier } from '../guards/tiered-security.guard';
 
 export { TrustTier };
 
@@ -62,7 +62,7 @@ export const Secure = (options: {
   roles?: string[];
   scopes?: string[];
 }) => {
-  const decorators = [UseGuards(TieredSecurityGuard), RequireTrustTier(options.tier)];
+  const decorators = [RequireTrustTier(options.tier)];
   
   if (options.roles) {
     decorators.push(Roles(...options.roles));
@@ -91,7 +91,7 @@ export const Public = () => RequireTrustTier(TrustTier.PUBLIC);
  * @Authenticated()
  * async loginRequired() { ... }
  */
-export const Authenticated = () => RequireTrustTier(TrustTier.AUTHENTICATED);
+export const Authenticated = () => Secure({ tier: TrustTier.AUTHENTICATED });
 
 /**
  * Privileged endpoint decorator
@@ -100,7 +100,7 @@ export const Authenticated = () => RequireTrustTier(TrustTier.AUTHENTICATED);
  * @Privileged()
  * async elevatedAccess() { ... }
  */
-export const Privileged = () => RequireTrustTier(TrustTier.PRIVILEGED);
+export const Privileged = () => Secure({ tier: TrustTier.PRIVILEGED });
 
 /**
  * Admin endpoint decorator
@@ -109,4 +109,4 @@ export const Privileged = () => RequireTrustTier(TrustTier.PRIVILEGED);
  * @AdminOnly()
  * async adminOperation() { ... }
  */
-export const AdminOnly = () => RequireTrustTier(TrustTier.ADMIN);
+export const AdminOnly = () => Secure({ tier: TrustTier.ADMIN });

@@ -1,14 +1,21 @@
+/**
+ * @fileoverview Root Nest module — config, cache, security, throttling, auth, users, articles, DB.
+ * @description Runtime wiring for guards/interceptors. For manual Swagger authorization testing steps,
+ * @see {@link ./docs/swagger-authorization-and-modules.guide}
+ */
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { CacheModule } from './cache/cache.module';
 import { SecurityModule } from './security/security.module';
-import { TieredSecurityGuard } from './security/guards/tiered-security.guard';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ArticlesModule } from './articles/articles.module';
 import { DatabaseModule } from './database/database.module';
+import { AppThrottlerGuard } from './security/guards/app-throttler.guard';
+import { TieredSecurityGuard } from './security/guards/tiered-security.guard';
+import { ReplayProtectionInterceptor } from './security/interceptors/replay-protection.interceptor';
 
 /**
  * Application Root Module
@@ -43,10 +50,17 @@ import { DatabaseModule } from './database/database.module';
     ArticlesModule,
   ],
   providers: [
-    // Global security guard
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: TieredSecurityGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ReplayProtectionInterceptor,
     },
   ],
 })
