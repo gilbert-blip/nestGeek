@@ -22,7 +22,9 @@
     "prisma:seed": "ts-node prisma/seed.ts",
     "sdk:build": "npm run build -w @nestgeek/sdk",
     "cli:build": "npm run build -w @nestgeek/cli",
-    "openapi:pull": "npm run cli:build && node packages/cli/dist/index.js openapi pull"
+    "openapi:pull": "npm run cli:build && node packages/cli/dist/index.js openapi pull",
+    "openapi:sdk:generate": "npm run cli:build && node packages/cli/dist/index.js sdk generate --input ./openapi.json --output ./packages/api-sdk --client fetch",
+    "openapi:sdk": "npm run openapi:pull -- --url http://localhost:3001 --out ./openapi.json && npm run openapi:sdk:generate"
   },
   "keywords": [
     "nestjs",

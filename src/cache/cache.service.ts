@@ -16,7 +16,7 @@ export class AppCacheService implements OnModuleInit, OnModuleDestroy {
   private memcachedEnabled = false;
 
   constructor(private readonly configService: ConfigService) {
-    this.defaultTtlSeconds = this.configService.get<number>('CACHE_TTL', 300);
+    this.defaultTtlSeconds = parseInt(this.configService.get<string>('CACHE_TTL', '300'), 10);
   }
 
   onModuleInit(): void {
@@ -30,10 +30,10 @@ export class AppCacheService implements OnModuleInit, OnModuleDestroy {
     this.memcachedClient = new Memcached(
       servers,
       {
-        retries: this.configService.get<number>('MEMCACHED_RETRIES', 2),
-        retry: this.configService.get<number>('MEMCACHED_RETRY_DELAY_MS', 1000),
-        remove: this.configService.get<boolean>('MEMCACHED_REMOVE_FAILED_SERVERS', true),
-        timeout: this.configService.get<number>('MEMCACHED_TIMEOUT_MS', 2000),
+        retries: parseInt(this.configService.get<string>('MEMCACHED_RETRIES', '2'), 10),
+        retry: parseInt(this.configService.get<string>('MEMCACHED_RETRY_DELAY_MS', '1000'), 10),
+        remove: this.configService.get<string>('MEMCACHED_REMOVE_FAILED_SERVERS', 'true') === 'true',
+        timeout: parseInt(this.configService.get<string>('MEMCACHED_TIMEOUT_MS', '2000'), 10),
         failOverServers: [],
       },
     );

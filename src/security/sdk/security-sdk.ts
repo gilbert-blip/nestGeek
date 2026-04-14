@@ -11,6 +11,9 @@ export interface FingerprintInput {
 }
 
 export class SecuritySdk {
+  /**
+   * Builds a deterministic SHA-256 fingerprint string from request/device metadata.
+   */
   createFingerprint(input: FingerprintInput): string {
     const normalized = {
       userAgent: input.userAgent,
@@ -29,10 +32,12 @@ export class SecuritySdk {
     return randomUUID();
   }
 
-  createAuthenticatedHeaders(options: {
+  /**
+   * Headers for authenticated read calls (GET profile/articles).
+   */
+  createReadHeaders(options: {
     token: string;
     fingerprint?: string;
-    nonce?: string;
   }): Record<string, string> {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${options.token}`,
@@ -41,10 +46,25 @@ export class SecuritySdk {
     if (options.fingerprint) {
       headers['X-Fingerprint'] = options.fingerprint;
     }
+    return headers;
+  }
 
-    if (options.nonce) {
-      headers['X-Nonce'] = options.nonce;
-    }
+  /**
+   * Headers for authenticated mutating calls (POST/PATCH/DELETE).
+   * Includes anti-replay nonce and timestamp headers.
+   */
+  createAuthenticatedHeaders(options: {
+    token: string;
+    fingerprint?: string;
+    nonce?: string;
+    timestampMs?: number;
+  }): Record<string, string> {
+    const headers = this.createReadHeaders(options);
+    const nonce = options.nonce ?? this.createNonce();
+    const timestamp = String(options.timestampMs ?? Date.now());
+
+    headers['X-Request-Nonce'] = nonce;
+    headers['X-Request-Timestamp'] = timestamp;
 
     return headers;
   }

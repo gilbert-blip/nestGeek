@@ -9,7 +9,9 @@
     "build": "tsc -p tsconfig.json"
   },
   "license": "ISC",
-  "dependencies": {},
+  "dependencies": {
+    "openapi-typescript-codegen": "^0.29.0"
+  },
   "devDependencies": {
     "@types/node": "^25.5.2",
     "typescript": "^6.0.2"

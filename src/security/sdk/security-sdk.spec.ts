@@ -14,14 +14,18 @@ describe('SecuritySdk', () => {
   });
 
   it('creates authenticated headers', () => {
-    expect(sdk.createAuthenticatedHeaders({
+    const headers = sdk.createAuthenticatedHeaders({
       token: 'token',
       fingerprint: 'fp',
       nonce: 'nonce',
-    })).toEqual({
+      timestampMs: 1776073280820,
+    });
+
+    expect(headers).toEqual({
       Authorization: 'Bearer token',
       'X-Fingerprint': 'fp',
-      'X-Nonce': 'nonce',
+      'X-Request-Nonce': 'nonce',
+      'X-Request-Timestamp': '1776073280820',
     });
   });
 });

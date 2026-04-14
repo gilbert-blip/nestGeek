@@ -49,9 +49,9 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
     private readonly configService: ConfigService,
     private readonly cacheService: AppCacheService,
   ) {
-    this.nonceTtl = this.configService.get<number>('REPLAY_NONCE_TTL', 300000);
-    this.maxNonces = this.configService.get<number>('REPLAY_MAX_NONCES', 10000);
-    this.cleanupIntervalMs = this.configService.get<number>('REPLAY_CLEANUP_INTERVAL', 600000);
+    this.nonceTtl = parseInt(this.configService.get<string>('REPLAY_NONCE_TTL', '300000'), 10);
+    this.maxNonces = parseInt(this.configService.get<string>('REPLAY_MAX_NONCES', '10000'), 10);
+    this.cleanupIntervalMs = parseInt(this.configService.get<string>('REPLAY_CLEANUP_INTERVAL', '600000'), 10);
   }
 
   /**
@@ -116,7 +116,7 @@ export class ReplayProtectionService implements OnModuleInit, OnModuleDestroy {
       Math.ceil(this.nonceTtl / 1000),
     );
     this.logger.debug(`Nonce stored: ${nonce} for user ${userId}`);
-    
+
     return true;
   }
 

@@ -66,7 +66,7 @@ export class FingerprintService {
    */
   constructor(private readonly configService: ConfigService) {
     this.salt = this.configService.get<string>('FINGERPRINT_SALT', 'default-salt-value-here');
-    this.enabled = this.configService.get<boolean>('FINGERPRINT_ENABLED', true);
+    this.enabled = this.configService.get<string>('FINGERPRINT_ENABLED', 'true') === 'true';
   }
 
   /**
@@ -99,7 +99,7 @@ export class FingerprintService {
 
     const confidence = this.calculateConfidence(components);
     const hash = this.createHash(components);
-    
+
     const result: FingerprintResult = {
       hash,
       confidence,
@@ -191,16 +191,16 @@ export class FingerprintService {
   private getClientIp(req: Request): string {
     const forwarded = req.headers['x-forwarded-for'] as string | string[] | undefined;
     const realIp = req.headers['x-real-ip'] as string | string[] | undefined;
-    
+
     if (forwarded) {
       const ip = Array.isArray(forwarded) ? forwarded[0] : forwarded;
       return ip.split(',')[0].trim();
     }
-    
+
     if (realIp) {
       return Array.isArray(realIp) ? realIp[0] : realIp;
     }
-    
+
     return req.ip || req.socket.remoteAddress || 'unknown';
   }
 }
