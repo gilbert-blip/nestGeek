@@ -9,6 +9,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { CacheModule } from './cache/cache.module';
 import { SecurityModule } from './security/security.module';
+import { EncryptionModule } from './encryption/encryption.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ArticlesModule } from './articles/articles.module';
@@ -30,19 +31,25 @@ import { ReplayProtectionInterceptor } from './security/interceptors/replay-prot
       envFilePath: '.env',
       cache: true,
     }),
-    
+
     // Caching Layer
     CacheModule,
-    
+
     // Security Layer (JWE, Replay, Fingerprint, Tiered Access)
     SecurityModule,
-    
+
+    // Envelope Encryption (DEK/KEK pattern)
+    EncryptionModule.forRoot({
+      provider: 'local', // or 'aws-kms' for production
+      isGlobal: true,
+    }),
+
     // DOS Prevention (Throttler)
     ThrottlerModule.forRoot([{
       ttl: parseInt(process.env.THROTTLE_TTL) || 60,
       limit: parseInt(process.env.THROTTLE_LIMIT) || 10,
     }]),
-    
+
     // Feature Modules
     DatabaseModule,
     AuthModule,
@@ -64,4 +71,4 @@ import { ReplayProtectionInterceptor } from './security/interceptors/replay-prot
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }

@@ -133,7 +133,6 @@ describe('TieredSecurityGuard Integration Tests', () => {
       expect(req.user.userId).toBe('user-123');
     });
   });
-});
 
   describe('Tier Hierarchy', () => {
     it('should allow ADMIN user to access AUTHENTICATED endpoint', async () => {
