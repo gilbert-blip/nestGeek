@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ArticlesModule } from './articles/articles.module';
 import { DatabaseModule } from './database/database.module';
+import { UserPiiModule } from './user-pii/user-pii.module';
 import { AppThrottlerGuard } from './security/guards/app-throttler.guard';
 import { TieredSecurityGuard } from './security/guards/tiered-security.guard';
 import { ReplayProtectionInterceptor } from './security/interceptors/replay-protection.interceptor';
@@ -40,7 +41,7 @@ import { ReplayProtectionInterceptor } from './security/interceptors/replay-prot
 
     // Envelope Encryption (DEK/KEK pattern)
     EncryptionModule.forRoot({
-      provider: 'local', // or 'aws-kms' for production
+      provider: 'aws-kms',
       isGlobal: true,
     }),
 
@@ -55,6 +56,7 @@ import { ReplayProtectionInterceptor } from './security/interceptors/replay-prot
     AuthModule,
     UsersModule,
     ArticlesModule,
+    UserPiiModule,
   ],
   providers: [
     {

@@ -19,6 +19,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   articles  Article[]
+  pii       UserPii?
 
   @@map("users")
 }
@@ -37,4 +38,19 @@ model Article {
   @@index([published])
   @@index([createdAt])
   @@map("articles")
+}
+
+model UserPii {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  encryptedData String   @db.Text
+  keyId         String
+  encryptedAt   DateTime
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("user_pii")
 }

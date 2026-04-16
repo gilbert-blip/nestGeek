@@ -39,6 +39,7 @@
     "packages/*"
   ],
   "dependencies": {
+    "@aws-sdk/client-kms": "^3.1030.0",
     "@nestjs/cache-manager": "^3.1.0",
     "@nestjs/common": "^11.1.18",
     "@nestjs/config": "^4.0.3",

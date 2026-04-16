@@ -127,6 +127,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Gets the PrismaClient userPii model for Encrypted Data CRUD
+   */
+  get userPii(): PrismaClient['userPii'] {
+    return this.prisma.userPii;
+  }
+
+  /**
    * Gets the raw PrismaClient $connect method
    * @getter $connect
    * @returns {PrismaClient['$connect']} Connection method for manual connection control

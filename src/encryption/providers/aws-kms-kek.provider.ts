@@ -9,8 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { IKekProvider, KekEncryptResult, KekDecryptResult } from '../interfaces/kek-provider.interface';
 
 // AWS SDK v3 imports (install: @aws-sdk/client-kms)
-// Commented out to avoid dependency errors - uncomment when AWS SDK is installed
-// import { KMSClient, EncryptCommand, DecryptCommand, DescribeKeyCommand } from '@aws-sdk/client-kms';
+import { KMSClient, EncryptCommand, DecryptCommand, DescribeKeyCommand } from '@aws-sdk/client-kms';
 
 /**
  * AWS KMS Key Encryption Key Provider
@@ -40,7 +39,7 @@ export class AwsKmsKekProvider implements IKekProvider {
     private readonly logger = new Logger(AwsKmsKekProvider.name);
     private readonly kmsKeyId: string;
     private readonly region: string;
-    // private readonly kmsClient: KMSClient;
+    private readonly kmsClient: KMSClient;
 
     /**
      * Creates an instance of AwsKmsKekProvider
@@ -57,8 +56,7 @@ export class AwsKmsKekProvider implements IKekProvider {
         }
 
         // Initialize KMS client
-        // Uncomment when AWS SDK is installed:
-        // this.kmsClient = new KMSClient({ region: this.region });
+        this.kmsClient = new KMSClient({ region: this.region });
 
         this.logger.log(`AWS KMS KEK provider initialized with key: ${this.kmsKeyId}`);
     }
@@ -85,8 +83,6 @@ export class AwsKmsKekProvider implements IKekProvider {
      */
     async encrypt(plaintext: Buffer, context?: Record<string, string>): Promise<KekEncryptResult> {
         try {
-            // Uncomment when AWS SDK is installed:
-            /*
             const command = new EncryptCommand({
               KeyId: this.kmsKeyId,
               Plaintext: plaintext,
@@ -109,11 +105,6 @@ export class AwsKmsKekProvider implements IKekProvider {
                 region: this.region,
               },
             };
-            */
-
-            // Placeholder implementation for when AWS SDK is not installed
-            this.logger.warn('AWS KMS provider is not fully configured - AWS SDK not installed');
-            throw new Error('AWS KMS provider requires @aws-sdk/client-kms to be installed');
         } catch (error) {
             this.logger.error(`KMS encryption failed: ${(error as Error).message}`);
             throw new Error(`AWS KMS encryption failed: ${(error as Error).message}`);
@@ -141,8 +132,6 @@ export class AwsKmsKekProvider implements IKekProvider {
         context?: Record<string, string>,
     ): Promise<KekDecryptResult> {
         try {
-            // Uncomment when AWS SDK is installed:
-            /*
             const command = new DecryptCommand({
               CiphertextBlob: ciphertext,
               KeyId: keyId, // Optional - KMS can determine from ciphertext
@@ -161,11 +150,6 @@ export class AwsKmsKekProvider implements IKekProvider {
               plaintext: Buffer.from(response.Plaintext),
               keyId: response.KeyId,
             };
-            */
-
-            // Placeholder implementation
-            this.logger.warn('AWS KMS provider is not fully configured - AWS SDK not installed');
-            throw new Error('AWS KMS provider requires @aws-sdk/client-kms to be installed');
         } catch (error) {
             this.logger.error(`KMS decryption failed: ${(error as Error).message}`);
             throw new Error(`AWS KMS decryption failed: ${(error as Error).message}`);
@@ -187,17 +171,10 @@ export class AwsKmsKekProvider implements IKekProvider {
      */
     async isKeyAvailable(keyId: string): Promise<boolean> {
         try {
-            // Uncomment when AWS SDK is installed:
-            /*
             const command = new DescribeKeyCommand({ KeyId: keyId });
             const response = await this.kmsClient.send(command);
             
             return response.KeyMetadata?.Enabled === true;
-            */
-
-            // Placeholder implementation
-            this.logger.warn('AWS KMS key validation not available - AWS SDK not installed');
-            return false;
         } catch (error) {
             this.logger.error(`KMS key validation failed: ${(error as Error).message}`);
             return false;
